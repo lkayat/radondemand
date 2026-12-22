@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 No build, lint, or test tooling exists. Preview with `python3 -m http.server 8000` (or `python -m http.server 8000` on Windows) and open http://localhost:8000. Deploys via Vercel (Framework Preset: Other); `vercel.json` sets clean URLs and trailing slashes, so lesson links end in `/`.
 
 ## Structure
-- `index.html`: landing page (title "RadOnDemand: Abdominal radiology"); a filterable card grid driven by the flat `LESSONS` array in its script. Each entry has `areas` (one or more of physics, ultrasound, fluoro, clinical, anatomy), `organs`, `sub` (subspecialty, "abdominal" for now), `badge`, `added` (YYYY-MM-DD, first publish date), `desc`, `covers`, `glyph`.
+- `index.html`: landing page (title "RadOnDemand: Abdominal radiology"); a filterable card grid driven by the flat `LESSONS` array in its script. Each entry has `areas` (one or more of physics, ultrasound, fluoro, clinical, anatomy, operations), `organs`, `sub` (subspecialty, "abdominal" for now), `badge`, `added` (YYYY-MM-DD, first publish date), `desc`, `covers`, `glyph`.
 - `lessons/<slug>/index.html`: one self-contained lesson each (inline CSS/JS, no shared assets).
 - Adding a lesson: create the file, then add a `LESSONS` entry (title, fullTitle, url `lessons/<slug>/`, areas, sub, organs, badge, added, desc, covers, glyph) and a thumbnail in `G`. Also add a row to the README lessons table.
 
@@ -47,5 +47,6 @@ When Leo hands over a revised lesson file (exported from claude.ai), re-apply th
 - Landing page filters are Type (physics, ultrasound, fluoroscopy, clinical, anatomy; a lesson can have several) and Organ; the "New" badge is automatic for lessons whose `added` date is within `NEW_DAYS` (10) days.
 - When re-exporting the three liver lessons, refresh their `cases/` folder from the artifact's published files too (Artifact `read` with `paths`), and check the filenames stay generic.
 - `peritoneal-retroperitoneal-spaces` also loads three.js r128 from cdnjs (3D view; the page degrades without it) and reads its CT data files via same-folder `fetch`; refresh them from the artifact's published files (Artifact `read` with `paths`) on re-export.
+- `scanner-utilization` (radiology operations, not abdominal; `sub: "operations"`) embeds a 3-minute explainer video from its own `media/` folder (`utilization-explainer.mp4` and its poster, ~8 MB); the video is synthetic (drawn scenes, synthetic voices) and its source build lives with the radutilization project. Keep the files when editing the lesson.
 - `postsurgical-upper-gi` loads three.js r128 from cdnjs (the only runtime script dependency on the site, besides Google Fonts); the 3D pane falls back to a message if it cannot load.
 - Site fixes that the exports lack (re-apply when re-exporting): `postsurgical-upper-gi` has `fitBox`/`fitTexts`/`fitLegend` (reserve the height of the longest caption, operation blurb and legend so the steps panel and the viewer do not move between steps); `prostate-mri-anatomy` has the `.vlab-ax` rules that keep the axial slider the same width (the level label sits on its own row).

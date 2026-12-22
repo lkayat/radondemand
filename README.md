@@ -29,6 +29,7 @@ No build step, no dependencies. Every page is a single self-contained HTML file
 | hepatobiliary-agents | Hepatobiliary contrast agents | https://claude.ai/artifact/AvmQgDjFGmYPohLZg9eMcw |
 | focal-liver-lesions | Focal liver lesions: dynamic enhancement | https://claude.ai/artifact/ABPPBwCKYVt1aBToHCdEJf |
 | hcc-lirads | HCC: from fibrosis to LI-RADS and treatment | https://claude.ai/artifact/SuejPDaoWnjFrSF4t1F7CW |
+| scanner-utilization | Scanner utilization: which hours over which hours | — (built in the repo; video from radutilization) |
 
 The repo copies are snapshots taken Oct 1, 2026. The claude.ai artifacts remain
 the originals if you want to regenerate a lesson in chat.

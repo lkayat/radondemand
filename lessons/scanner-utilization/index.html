@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scanner utilization: which hours over which hours</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EDF0F1; --panel:#FFFFFF; --ink:#18222C; --muted:#5A6874; --line:#CFD6DB; --soft:#F5F7F8;
+  --amber:#C98A0C; --cyan:#1F7F95; --cyan2:#8CC3D0; --rose:#B0476A; --warn:#B8621B; --ok:#2F7D4F; --bad:#B3261E; --cap:#9AA7B1;
+  --chip-warn:#FBEEDD; --chip-ok:#E3F1E8; --chip-bad:#F8E1DF;
+  --ui:"Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --read:"Literata", Georgia, "Times New Roman", serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10161C; --panel:#18212A; --ink:#E4EAEE; --muted:#9AA8B3; --line:#2C3843; --soft:#1E2833;
+    --amber:#E8B23A; --cyan:#4FB6CC; --cyan2:#2C6675; --rose:#E07FA0; --warn:#E39B53; --ok:#6CC08D; --bad:#F07A70; --cap:#56636E;
+    --chip-warn:#3A2A16; --chip-ok:#1D3327; --chip-bad:#3D1E1C;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10161C; --panel:#18212A; --ink:#E4EAEE; --muted:#9AA8B3; --line:#2C3843; --soft:#1E2833;
+  --amber:#E8B23A; --cyan:#4FB6CC; --cyan2:#2C6675; --rose:#E07FA0; --warn:#E39B53; --ok:#6CC08D; --bad:#F07A70; --cap:#56636E;
+  --chip-warn:#3A2A16; --chip-ok:#1D3327; --chip-bad:#3D1E1C;
+}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 12px)}
+*,*::before,*::after{box-sizing:inherit}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:16px;line-height:1.5}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 20px 60px}
+h1{font-family:var(--read);font-weight:600;font-size:clamp(28px,4vw,42px);line-height:1.12;margin:0 0 10px;letter-spacing:-.01em}
+h2{font-family:var(--read);font-weight:600;font-size:26px;margin:46px 0 12px;line-height:1.2}
+h3{font-size:16px;margin:0 0 8px;font-weight:600}
+p{margin:0 0 12px}
+.lede{font-family:var(--read);font-size:18px;max-width:78ch;color:var(--muted)}
+.read{font-family:var(--read);max-width:78ch;line-height:1.65}
+.eqline{font-family:var(--read);font-size:19px;margin:10px 0 2px}
+.eqline .n{color:var(--cyan);font-weight:600}.eqline .d{color:var(--muted);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,video:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+
+.scen{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 12px}
+.scen button{font:inherit;font-size:14px;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.scen button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.note{background:var(--panel);border-left:4px solid var(--amber);padding:12px 16px;border-radius:4px;font-family:var(--read);margin-bottom:16px;min-height:52px}
+
+.stage{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:18px;align-items:start}
+@media (max-width:980px){.stage{grid-template-columns:1fr}}
+.lightbox{background:#000;border-radius:10px;padding:12px}
+.lightbox canvas{display:block;width:100%;height:auto}
+.cap{color:#C9D3DA;font-size:13px;margin-top:6px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
+.cap b{color:#fff;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;color:#C9D3DA;font-size:12.5px;margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.hint{font-size:12.5px;color:var(--muted)}
+
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:-4px -4px 12px}
+.tabs button{font:inherit;font-size:14px;font-weight:600;background:none;border:0;border-bottom:2px solid transparent;padding:6px 10px;color:var(--muted);cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--amber)}
+.ctl{display:grid;grid-template-columns:130px 1fr 76px;align-items:center;gap:8px;margin:7px 0;font-size:14px}
+.ctl output{font-variant-numeric:tabular-nums;text-align:right;color:var(--muted);font-size:13px}
+.ctl input[type=range]{width:100%;accent-color:var(--amber)}
+.grp{font-size:13px;color:var(--muted);margin:14px 0 4px;font-weight:600}
+.grp:first-child{margin-top:0}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:14px;margin:7px 0}
+.mini{font:inherit;font-size:13px;padding:5px 11px;border-radius:6px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+.mini.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel)}
+.seg button{font:inherit;font-size:13.5px;font-weight:600;padding:6px 11px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+select{font:inherit;font-size:14px;padding:4px 7px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+
+.ladder .rung{display:grid;grid-template-columns:132px 1fr 52px;gap:8px;align-items:center;font-size:13.5px;margin:5px 0}
+.trk{height:14px;background:var(--soft);border:1px solid var(--line);border-radius:3px;position:relative;overflow:hidden}
+.fill{position:absolute;left:0;top:0;bottom:0;border-radius:2px}
+.ladder output,.bars output{font-variant-numeric:tabular-nums;text-align:right;font-size:13px;color:var(--muted)}
+.c-cap{background:var(--cap)}.c-in{background:var(--cyan)}.c-scan{background:var(--cyan)}.c-set{background:var(--cyan2)}.c-turn{background:var(--amber)}.c-bad{background:var(--bad)}.c-warn{background:var(--warn)}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:10px;margin-top:16px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 13px}
+.tile .k{font-size:13px;font-weight:600}
+.tile .v{font-family:var(--read);font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.25}
+.tile .f{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+.wid{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:14px 0 8px}
+.wid2{display:grid;grid-template-columns:minmax(270px,1fr) minmax(0,1.5fr);gap:20px;align-items:start}
+@media (max-width:860px){.wid2{grid-template-columns:1fr}}
+.wid h3{margin-bottom:6px}
+.bars .b{display:grid;grid-template-columns:150px 1fr 56px;gap:8px;align-items:center;font-size:13.5px;margin:6px 0}
+.bars .b small{display:block;color:var(--muted);font-size:12px;line-height:1.2}
+@media (max-width:480px){.bars .b,.ladder .rung{grid-template-columns:108px 1fr 50px}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:6px 10px;font-size:13px;font-variant-numeric:tabular-nums}
+.chip b{font-size:15px}
+.msg{font-family:var(--read);font-size:15px;margin:10px 0 0}
+.msg.warn{color:var(--warn)}
+.slots{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px}
+.slots i{width:11px;height:11px;border-radius:2px;background:var(--soft);border:1px solid var(--line)}
+.slots.sm i{width:7px;height:7px;border-radius:1px}
+.slots i.k{background:var(--cyan);border-color:var(--cyan)}
+.slots i.l{background:var(--chip-bad);border-color:var(--bad)}
+.vtrack{position:relative;margin:8px 0 6px;padding-bottom:22px}
+.visit{display:flex;height:48px;border-radius:5px;overflow:hidden}
+.visit div{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;color:var(--ink);min-width:0}
+.visit .sv{color:var(--bg)}.visit .tv{color:#1a1300}
+.slotbox{position:absolute;left:0;top:-5px;height:58px;border:2px dashed var(--ink);border-radius:6px;pointer-events:none}
+.slotbox span{position:absolute;bottom:-21px;right:0;font-size:12px;color:var(--muted);white-space:nowrap}
+.frac{display:inline-flex;flex-direction:column;align-items:center;font-variant-numeric:tabular-nums;vertical-align:middle;margin:0 4px}
+.frac .t{border-bottom:2px solid var(--ink);padding:0 6px 2px;color:var(--cyan);font-weight:600}
+.frac .u{padding:2px 6px 0;color:var(--muted);font-weight:600}
+.builder{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.builder .res{font-family:var(--read);font-size:30px;font-weight:600;font-variant-numeric:tabular-nums}
+.lev{display:grid;grid-template-columns:repeat(3,auto) auto;gap:4px 10px;align-items:baseline;font-variant-numeric:tabular-nums}
+.levs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-family:var(--read);font-size:20px;margin:8px 0;font-variant-numeric:tabular-nums}
+.levs span{padding:2px 8px;border-radius:6px;background:var(--soft);border:1px solid var(--line)}
+.levs .eq{background:none;border:0}
+.nest{position:relative;height:42px;border-radius:5px;background:var(--soft);border:1px solid var(--line);overflow:hidden;margin:10px 0 4px}
+.nest div{position:absolute;left:0;top:0;bottom:0}
+.nlab{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:15px 17px}
+.card p{font-family:var(--read);line-height:1.6;margin:0 0 8px;font-size:15px}
+.card .who{font-size:12.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
+.card .big{font-family:var(--read);font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.tbl{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.tbl table{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th,.tbl td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.tbl th{font-size:12.5px;color:var(--muted);font-weight:600;background:var(--soft)}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+ol.steps{font-family:var(--read);max-width:78ch;line-height:1.6;padding-left:24px}
+ol.steps li{margin-bottom:6px}
+ul.rules{font-family:var(--read);max-width:78ch;line-height:1.6;padding-left:22px}
+ul.rules li{margin-bottom:6px}
+
+.vid{background:#000;border-radius:10px;overflow:hidden;max-width:960px}
+.vid video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#000}
+details.tx{max-width:960px;margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+details.tx summary{cursor:pointer;font-weight:600;font-size:14px}
+details.tx p{font-family:var(--read);font-size:15px;margin:6px 0}
+details.tx .ts{color:var(--muted);font-size:12.5px;font-family:var(--ui);font-weight:600;margin-top:12px}
+
+.fleetbars .b{display:grid;grid-template-columns:132px 1fr 60px;gap:8px;align-items:center;font-size:13.5px;margin:6px 0}
+.fleetbars .b small{color:var(--muted);font-size:12px}
+.fleetbars .trk{height:16px;overflow:visible}
+.fleetbars .sys{position:absolute;top:-4px;bottom:-4px;width:0;border-left:2px dashed var(--ink)}
+.fleetbars output{font-variant-numeric:tabular-nums;text-align:right;font-size:13px}
+
+.drills{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:8px}
+.drill{font:inherit;text-align:left;font-size:14px;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.drill[aria-pressed="true"]{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
+.drill.done{background:var(--chip-ok)}
+.drill small{display:block;color:var(--muted);font-size:12px}
+.task{background:var(--panel);border-left:4px solid var(--amber);border-radius:4px;padding:12px 15px;margin-top:10px;font-family:var(--read)}
+.choices{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.choices button{font:inherit;font-size:13.5px;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+.choices button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.fb{font-size:14px;margin-top:8px;padding:8px 10px;border-radius:6px;font-family:var(--ui)}
+.fb.ok{background:var(--chip-ok)}.fb.no{background:var(--chip-warn)}
+.quiz .q{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:13px 15px;margin-bottom:10px}
+.quiz .q p{font-family:var(--read);margin-bottom:8px}
+.quiz .opts{display:flex;flex-direction:column;gap:6px}
+.quiz .opts button{font:inherit;font-size:14px;text-align:left;padding:7px 10px;border-radius:6px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+.quiz .opts button.right{background:var(--chip-ok);border-color:var(--ok)}
+.quiz .opts button.wrong{background:var(--chip-bad);border-color:var(--bad)}
+.quiz .ex{font-size:14px;color:var(--muted);margin-top:8px}
+ol.refs{font-size:14px;color:var(--muted);padding-left:24px;max-width:98ch;line-height:1.55}
+ol.refs li{margin-bottom:6px}
+.foot{margin-top:28px;font-size:13px;color:var(--muted);max-width:92ch}
+.back{font-size:14px;margin:0 0 16px}
+.back a{color:var(--muted);text-decoration:none}
+.back a:hover{color:var(--ink);text-decoration:underline}
+.back a:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+</style>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<div class="wrap">
+<nav class="back"><a href="../../">&larr; All lessons</a></nav>
+<h1>Scanner utilization: which hours over which hours</h1>
+<p class="lede">"Utilization" means something different to the COO, the MRI manager, the scheduler, the technologist and the ED director. On this page you will build one scanner's week from the 168 calendar hours down to the minutes spent scanning, divide the same hours by different denominators, see why a waitlist can grow while hours sit idle, roll eight scanners up into a fleet, and learn where each number lives in Epic and the scanners themselves.</p>
+<p class="eqline">rate = <span class="n">hours used</span> ÷ <span class="d">hours that could have been used</span>, &nbsp;both named, both over the same week</p>
+
+<div class="scen" id="scen" role="group" aria-label="Teaching cases"></div>
+<div class="note" id="note"></div>
+
+<div class="stage">
+  <div>
+    <div class="lightbox">
+      <canvas id="week" width="760" height="470" aria-label="Week grid: seven days by 24 hours, colored by whether each hour is closed, unstaffed, down, or available, and how much of each available hour had a patient in the room"></canvas>
+      <div class="cap"><span><b>One week, 7 × 24 = 168 hours.</b> Each column is a day, each row an hour.</span><span id="capw"></span></div>
+      <div class="legend">
+        <span><i style="background:#161c22;border:1px solid #2a333c"></i>Closed</span>
+        <span><i style="background:repeating-linear-gradient(135deg,#5a4512 0 3px,#2a210a 3px 6px)"></i>Open, unstaffed</span>
+        <span><i style="background:#7a2626"></i>Down</span>
+        <span><i style="background:#1d2630;border:1px solid #3c4b58"></i>Available, idle</span>
+        <span><i style="background:#56c3d8"></i>Scanning</span>
+        <span><i style="background:#2b7f92"></i>Positioning and exit</span>
+        <span><i style="background:#C98A0C"></i>Turnover</span>
+      </div>
+    </div>
+  </div>
+  <div>
+    <div class="panel">
+      <div class="tabs" role="tablist" aria-label="Controls">
+        <button role="tab" id="tb1" aria-selected="true" aria-controls="tp1" data-tab="tp1">Hours</button>
+        <button role="tab" id="tb2" aria-selected="false" aria-controls="tp2" data-tab="tp2">Schedule</button>
+        <button role="tab" id="tb3" aria-selected="false" aria-controls="tp3" data-tab="tp3">Visit</button>
+      </div>
+      <div role="tabpanel" id="tp1" aria-labelledby="tb1"><div class="ctls" data-ctl="days start end short down"></div></div>
+      <div role="tabpanel" id="tp2" aria-labelledby="tb2" hidden><div class="ctls" data-ctl="slot booked done"></div></div>
+      <div role="tabpanel" id="tp3" aria-labelledby="tb3" hidden><div class="ctls" data-ctl="pos scan exit turn"></div></div>
+      <div class="grp">The ladder of hours (bar length out of 168)</div>
+      <div class="ladder" id="ladder"></div>
+    </div>
+  </div>
+</div>
+<div class="tiles" id="tiles"></div>
+
+<h2>1. Watch first: the three-minute version</h2>
+<p class="read">Seven people, one word. The video follows a radiologist through the same sample week you see above. Everything in it is taken apart, slider by slider, in the sections below.</p>
+<div class="vid"><video controls playsinline preload="metadata" poster="media/utilization-explainer-poster.jpg" aria-label="Video: Which hours over which hours, scanner utilization explained, 3 minutes 7 seconds, with burnt-in captions"><source src="media/utilization-explainer.mp4" type="video/mp4"></video></div>
+<details class="tx"><summary>Transcript</summary>
+<p class="hint">Synthetic voices; the characters are fictional.</p>
+<div class="ts">0:00 · Meet the cast</div>
+<p><b>Dr. Ana Rivera, radiologist:</b> Everyone in this room uses the same word: utilization. Let's hear what each of them means by it.</p>
+<p><b>Diane Brooks, chief operating officer:</b> Our MRI is used twenty-nine percent of the week. So why are we talking about buying another one?</p>
+<p><b>Marcus Hill, MRI manager:</b> Twenty-nine? It's ready eighty-five percent of the hours we're open.</p>
+<p><b>Priya Shah, scheduler:</b> And we booked ninety-three percent of our slots.</p>
+<p><b>Sam Ortiz, MRI technologist:</b> Then why did I scan until eleven last night?</p>
+<p><b>Dr. James Okafor, ED director:</b> And why do my patients still wait for a CT?</p>
+<p><b>Lee Chen, data analyst:</b> Give me the numerator and the denominator, and I'll tell you who's right.</p>
+<p><b>Rivera:</b> They all are. They're just dividing different hours. Let's take it apart.</p>
+<div class="ts">0:38 · Every rate is one fraction</div>
+<p><b>Rivera:</b> Every one of those numbers is a fraction. On top, what was used. Underneath, what could have been used. Change either one, and the number changes.</p>
+<div class="ts">0:47 · From 168 hours to the hours we can really scan</div>
+<p><b>Rivera:</b> Start with the whole week: one hundred sixty-eight hours. <b>Brooks:</b> But we're closed nights and weekends. <b>Rivera:</b> Right. Open hours bring it down to eighty. <b>Hill:</b> And two evenings a week, we're short a technologist. <b>Rivera:</b> So, seventy-two staffed hours. <b>Ortiz:</b> And on Monday morning, the scanner was down for repairs. <b>Rivera:</b> Which leaves sixty-eight available hours: open, crewed and working, all at once.</p>
+<div class="ts">1:11 · Hours become slots, and slots become visits</div>
+<p><b>Shah:</b> So how many patients fit in sixty-eight hours? <b>Rivera:</b> With forty-five minute MRI slots, ninety. With fifteen minute CT slots, it would be two hundred seventy-two. Now follow one patient. Five minutes to position, thirty to scan, five to leave, and five to turn the room over.</p>
+<div class="ts">1:32 · Same patient hours, different denominators</div>
+<p><b>Brooks:</b> So which number is the right one? <b>Rivera:</b> Take forty-eight hours with a patient in the room. Over available hours, that's seventy-one percent. Over open hours, sixty. Over the whole week, twenty-nine. And they multiply: hours open, times hours ready, times hours used. Each one has a different owner.</p>
+<div class="ts">1:52 · Booked is not the same as done</div>
+<p><b>Shah:</b> On my side, we booked eighty-four of ninety slots, but twelve patients never made it. <b>Rivera:</b> That's a ninety-three percent fill, but only eighty percent of slots became exams. And when visits run longer than their slots, the whole day drifts late.</p>
+<div class="ts">2:10 · Demand can pass 100%; occupancy cannot</div>
+<p><b>Okafor:</b> Then why do my patients still wait? <b>Rivera:</b> Because the requests need seventy-five hours, more than the sixty-eight available. And still, fourteen of those hours sit idle.</p>
+<div class="ts">2:22 · Add the hours, then divide</div>
+<p><b>Brooks:</b> Now do that for all eight scanners. Can't we just average them? <b>Rivera:</b> No. Add the hours first, then divide. A busy scanner at ninety-four percent and a quiet one at fifteen average fifty-four, but pool to seventy-eight. <b>Okafor:</b> And what about my share of a shared scanner? <b>Rivera:</b> Split its hours by its blocks first. Then show the system number with its spread: sixty-seven percent, from thirty-nine to eighty-six.</p>
+<div class="ts">2:49 · Each number lives in a different system</div>
+<p><b>Chen:</b> And I can build all of it. Templates and slots from Cadence, exam times from Radiant, scan times from PACS, and staffing and downtime from their own systems.</p>
+<div class="ts">2:59 · Close</div>
+<p><b>Rivera:</b> So when someone says utilization, ask one question back. <b>Brooks:</b> Which hours, over which hours?</p>
+</details>
+
+<h2>2. One word, six fractions</h2>
+<p class="read">Each person in the video was right about their own number. The disagreement was never about the data: each of them divided a different pair of hours or counts. Put the two halves of each fraction on the table and the argument disappears.</p>
+<div class="cards">
+  <div class="card"><div class="who">COO</div><p>"Our MRI is used 29% of the week."</p><p class="hint">In-room hours ÷ all 168 calendar hours: <b>calendar occupancy</b>. Answers whether the asset earns its capital cost.</p></div>
+  <div class="card"><div class="who">MRI manager</div><p>"It's ready 85% of the hours we're open."</p><p class="hint">Available hours ÷ operating hours: <b>availability</b>. Staffing and repairs, not patients.</p></div>
+  <div class="card"><div class="who">Scheduler</div><p>"We booked 93% of our slots."</p><p class="hint">Booked slots ÷ offered slots: <b>slot fill</b>. Counts appointments, not hours, and not shows.</p></div>
+  <div class="card"><div class="who">Technologist</div><p>"Then why did I scan until eleven?"</p><p class="hint">Visits longer than their slots push work past closing: <b>slot fit</b> above 100% and overtime, invisible in any of the ratios above.</p></div>
+  <div class="card"><div class="who">ED director</div><p>"Why do my patients still wait?"</p><p class="hint">Hours the requests need ÷ available hours: <b>demand load</b>. It can pass 100%; occupancy cannot.</p></div>
+  <div class="card"><div class="who">Data analyst</div><p>"Give me the numerator and the denominator."</p><p class="hint">The rule for the rest of this page: a rate without both halves named is not a measurement.</p></div>
+</div>
+
+<h2>3. Every rate is one fraction</h2>
+<p class="read">Pick a numerator and a denominator from the sample week. The page tells you the name this lesson uses for that pair, or tells you that it is not a standard ratio. Two habits prevent most confusion: say both halves out loud, and keep them over the same period (a week here).</p>
+<div class="wid">
+  <div class="builder">
+    <label>Numerator <select id="bNum" aria-label="Numerator"></select></label>
+    <span aria-hidden="true">÷</span>
+    <label>Denominator <select id="bDen" aria-label="Denominator"></select></label>
+    <span class="frac" aria-hidden="true"><span class="t" id="bT"></span><span class="u" id="bU"></span></span>
+    <span class="res" id="bRes"></span>
+  </div>
+  <p class="msg" id="bMsg"></p>
+</div>
+
+<h2>4. The ladder of hours</h2>
+<p class="read">Capacity shrinks in four steps, and each step has a different owner. Operating hours are a leadership decision; staffed hours depend on the technologist roster; downtime belongs to the vendor, biomedical engineering and planned maintenance. Only <b>available hours</b>, when the room is open, crewed and working all at once, can hold a patient. Use the <b>Hours</b> tab at the top, or the buttons here, and watch the grid.</p>
+<div class="tbl"><table>
+<thead><tr><th>Level</th><th>Definition</th><th>Sample week</th><th>Who moves it</th></tr></thead>
+<tbody>
+<tr><td><b>Calendar hours</b></td><td>Every hour of the period: 24 × 7.</td><td class="num">168 h</td><td>Nobody; the fixed reference.</td></tr>
+<tr><td><b>Operating hours</b></td><td>Hours the scanner is scheduled to be open for patients (the template's open hours).</td><td class="num" id="l-op"></td><td>Leadership, budget, contracts.</td></tr>
+<tr><td><b>Staffed hours</b></td><td>Operating hours with the minimum crew present (for MRI usually a technologist plus a safety-screened second person).</td><td class="num" id="l-st"></td><td>Technologist manager, roster.</td></tr>
+<tr><td><b>Available hours</b></td><td>Staffed hours minus downtime (planned maintenance, breakdowns, quality-control time, helium or software events).</td><td class="num" id="l-av"></td><td>Service, biomedical engineering, physics.</td></tr>
+</tbody></table></div>
+<div class="row" style="margin-top:12px">
+  <button class="mini" data-try="sat">Add Saturday</button>
+  <button class="mini" data-try="short">Two more short evenings (+4 h unstaffed)</button>
+  <button class="mini" data-try="down">A full-day repair (+14 h down)</button>
+  <button class="mini" data-try="reset">Back to the sample week</button>
+</div>
+<p class="msg" id="tryMsg"></p>
+
+<h2>5. Slots: the level below available hours</h2>
+<p class="read">Schedulers do not book hours; they book <b>slots</b>. The template cuts available hours into slots of a fixed length, so the number offered depends on the slot length as much as on the hours: 68 hours make 90 slots at 45 minutes or 272 at 15 minutes. Three slot ratios then follow the appointment, and a fourth checks whether the visit really fits the slot.</p>
+<div class="wid wid2">
+  <div>
+    <div class="ctls" data-ctl="slot booked done"></div>
+    <div class="row"><button class="mini" data-pre="mri">MRI: 45-minute slots</button><button class="mini" data-pre="ct">CT: 15-minute slots</button></div>
+  </div>
+  <div>
+    <div class="hint" id="slotCap"></div>
+    <div class="slots" id="slotGrid" role="img"></div>
+    <div class="legend" style="color:var(--muted)"><span><i style="background:var(--cyan)"></i>Completed</span><span><i style="background:var(--chip-bad);border:1px solid var(--bad)"></i>Booked, not done (no-show, late cancel)</span><span><i style="background:var(--soft);border:1px solid var(--line)"></i>Offered, not booked</span></div>
+    <div class="chips" id="slotChips"></div>
+  </div>
+</div>
+<div class="tbl" style="margin-top:12px"><table>
+<thead><tr><th>Term</th><th>Numerator</th><th>Denominator</th><th>Tells you</th></tr></thead>
+<tbody>
+<tr><td><b>Slot fill</b></td><td>Booked slots</td><td>Offered slots</td><td>Whether the template is sold out.</td></tr>
+<tr><td><b>Completion</b></td><td>Completed exams</td><td>Booked slots</td><td>No-shows, late cancellations, failed exams.</td></tr>
+<tr><td><b>Slot yield</b></td><td>Completed exams</td><td>Offered slots</td><td>Fill × completion: how many offered slots became exams.</td></tr>
+<tr><td><b>Slot fit</b></td><td>Minutes a visit takes (in room + turnover)</td><td>Minutes in the slot</td><td>Above 100% the day drifts late; below 100% the template wastes time.</td></tr>
+</tbody></table></div>
+
+<h2>6. One visit, four pieces</h2>
+<p class="read">Follow one patient. Positioning, scanning and exit are <b>in-room time</b>: a patient occupies the scanner. Turnover (cleaning, coil change, the next patient's screening) occupies the room without a patient. The dashed box is the slot the schedule gave this visit. A protocol that grows by five minutes, or a slow turnover, quietly pushes the visit past its box.</p>
+<div class="wid wid2">
+  <div><div class="ctls" data-ctl="pos scan exit turn slot"></div></div>
+  <div>
+    <div class="vtrack"><div class="visit" id="visit" role="img"></div><div class="slotbox" id="slotbox"><span id="slotlab"></span></div></div>
+    <div class="chips" id="visitChips"></div>
+    <p class="msg" id="visitMsg"></p>
+  </div>
+</div>
+
+<h2>7. Same patient hours, different denominators</h2>
+<p class="read">Hold the numerator still: the in-room hours of the week. Change only what you divide by. Every bar below is the same patient time; the percentages differ by a factor of two or more, and all of them are correct. This is the single most common reason two reports on the same scanner disagree.</p>
+<div class="wid"><div class="bars" id="denBars"></div><p class="msg" id="denMsg"></p></div>
+
+<h2>8. Same available hours, different numerators</h2>
+<p class="read">Now hold the denominator still at available hours and change what counts as "used". Scanning alone is the smallest; adding positioning and exit gives occupancy; adding turnover gives the time the room was committed to patients. The gap between the last bar and the full bar is the time you could still book.</p>
+<div class="wid"><div class="bars" id="numBars"></div><p class="msg" id="numMsg"></p></div>
+<div class="tbl" style="margin-top:12px"><table>
+<thead><tr><th>Term</th><th>Numerator</th><th>Denominator</th><th>Sample</th></tr></thead>
+<tbody id="ratioTable"></tbody></table></div>
+
+<h2>9. Three levers multiply</h2>
+<p class="read">Calendar occupancy, the COO's number, is the product of three ratios, each owned by someone different: <b>operating coverage</b> (operating ÷ calendar hours: how long we open), <b>availability</b> (available ÷ operating: how much of that time is crewed and working) and <b>occupancy</b> (in-room ÷ available: how much of the ready time holds a patient). Pull one lever at a time.</p>
+<div class="wid">
+  <div class="levs" id="levs"></div>
+  <div class="nest" id="nest" role="img"></div>
+  <div class="nlab"><span>0 h</span><span>168 h</span></div>
+  <div class="row" style="margin-top:10px">
+    <button class="mini" data-lev="open">Coverage: open 2 h later each day</button>
+    <button class="mini" data-lev="avail">Availability: halve unstaffed hours and downtime</button>
+    <button class="mini" data-lev="occ">Occupancy: 8 more exams</button>
+    <button class="mini" data-lev="reset">Reset</button>
+  </div>
+  <p class="msg" id="levMsg"></p>
+</div>
+
+<h2>10. Output: exams, not just hours</h2>
+<p class="read">Hours describe capacity and its use; leaders also ask what came out of them. Output measures need their own denominators too.</p>
+<div class="wid wid2">
+  <div><div class="ctls" data-ctl="techs"></div><p class="hint">Technologists on duty during each staffed hour, used for the productivity denominator.</p></div>
+  <div class="chips" id="outChips" style="margin-top:0"></div>
+</div>
+<div class="cards">
+  <div class="card"><h3>Throughput</h3><p>Completed exams ÷ available hours. Falls when protocols lengthen even if every slot is full.</p></div>
+  <div class="card"><h3>Protocol-time performance</h3><p>Planned scan minutes ÷ actual scan minutes for the same exams. 90% means scans run about 10% over plan; compare like protocols only.</p></div>
+  <div class="card"><h3>First-pass rate</h3><p>Exams finished without a repeat sequence or a recall ÷ all exams. Repeats consume scan time that no ratio above labels as waste.</p></div>
+  <div class="card"><h3>Technologist productivity</h3><p>Completed exams ÷ technologist worked hours. Use worked hours from timekeeping, not scheduled hours.</p></div>
+</div>
+
+<h2>11. Demand can pass 100%; occupancy cannot</h2>
+<p class="read">Demand load compares the time the requests need with the available hours. It is the only ratio on this page that can exceed 100%, because unmet requests do not consume scanner time; they join the waitlist. The puzzle the ED director raised is real: a scanner can be oversubscribed and still leave hours idle, because idle hours come from unbooked slots, no-shows and templates that do not match the visits.</p>
+<div class="wid wid2">
+  <div><div class="ctls" data-ctl="demand done"></div></div>
+  <div>
+    <div class="bars" id="demBars"></div>
+    <div class="chips" id="demChips"></div>
+    <p class="msg" id="demMsg"></p>
+  </div>
+</div>
+
+<h2>12. Where each number lives</h2>
+<p class="read">No single system holds the whole fraction. Operating hours and slots come from the scheduling template, in-room times from technologist timestamps, scan times from the images, staffing from timekeeping and downtime from service records. The table lists typical sources in an Epic site; module names are standard, but field names and how reliably they are filled depend on the local build, so confirm them with your Epic analysts before trusting a dashboard.</p>
+<div class="tbl"><table>
+<thead><tr><th>Quantity</th><th>Typical source</th><th>What to pull</th><th>Watch out for</th></tr></thead>
+<tbody>
+<tr><td><b>Operating hours, slots</b></td><td>Epic Cadence (scheduling templates)</td><td>Template open hours per resource; slot length and count; blocks by setting or service</td><td>Templates edited ad hoc; overbook slots; resources shared across sites</td></tr>
+<tr><td><b>Booked, cancelled, no-show</b></td><td>Cadence appointment status</td><td>Status and timestamps per appointment</td><td>Same-day reschedules counted twice; cancellation reason codes inconsistent</td></tr>
+<tr><td><b>In-room time</b></td><td>Epic Radiant (Begin Exam / End Exam)</td><td>Technologist-entered start and end per exam</td><td>Entered late or in batches; accession-level times for multi-part exams</td></tr>
+<tr><td><b>Scan time</b></td><td>PACS: DICOM acquisition times; MPPS messages; scanner log files</td><td>First and last acquisition per study; series times</td><td>Reformats and secondary captures carry later times; exclude them</td></tr>
+<tr><td><b>Staffed hours, worked hours</b></td><td>Timekeeping (for example UKG/Kronos) and the roster</td><td>Shifts per modality and site, by hour</td><td>Floating staff; breaks; one technologist covering two rooms</td></tr>
+<tr><td><b>Downtime</b></td><td>Service and biomedical tickets; vendor remote logs; Cadence blocks</td><td>Start and end of each outage or planned maintenance</td><td>Partial outages (one coil, one sequence) and unlogged reboots</td></tr>
+<tr><td><b>Reporting tables</b></td><td>Clarity (usually refreshed nightly) and Caboodle</td><td>The joined, historical version of the above</td><td>Yesterday's data, not today's; definitions buried in report logic</td></tr>
+</tbody></table></div>
+<h3 style="margin-top:18px">Building occupancy in five steps</h3>
+<ol class="steps">
+<li><b>Windows.</b> For each scanner and week, build the available-hour windows: template open hours, minus unstaffed hours, minus downtime.</li>
+<li><b>Exams.</b> Pull every completed exam on that scanner with its Begin and End Exam times.</li>
+<li><b>Clean.</b> Drop impossible intervals (negative, over a few hours), merge overlapping exams, and flag exams missing a timestamp rather than guessing.</li>
+<li><b>Clip and add.</b> Clip each exam to the available windows and add the minutes. Time outside the windows is overtime; report it separately.</li>
+<li><b>Divide.</b> In-room hours ÷ available hours. Publish the numerator, the denominator and the data window with the percentage.</li>
+</ol>
+
+<h2>13. From one scanner to the fleet</h2>
+<p class="read">A system has many scanners, and every stakeholder looks at a different slice: one scanner, one site, one modality, one setting (outpatient, inpatient, emergency) or the whole system. One rule makes every slice consistent: <b>add the hours first, then divide</b>. Averaging percentages gives a quiet 40-hour scanner the same weight as a busy 160-hour one.</p>
+<div class="wid wid2" id="poolW">
+  <div><div class="ctls" id="poolCtl"></div></div>
+  <div>
+    <div class="bars" id="poolBars"></div>
+    <div class="chips" id="poolChips"></div>
+  </div>
+</div>
+<p class="read" style="margin-top:18px">Below is a sample fleet of eight scanners at three sites for one week. Choose a view and a measure. Shared scanners are split by their <b>blocks</b>: the hours reserved for outpatients, inpatients and the ED. A setting's occupancy is its in-room hours over its own block hours; without blocks you can only report the mix of use, not occupancy.</p>
+<div class="wid">
+  <div class="row"><span class="seg" id="fView" role="group" aria-label="View"></span><span class="seg" id="fMetric" role="group" aria-label="Measure"></span></div>
+  <div class="fleetbars" id="fleetBars"></div>
+  <p class="msg" id="fleetMsg"></p>
+  <div class="grp">Change one scanner</div>
+  <div class="row"><label>Scanner <select id="fSel"></select></label></div>
+  <div class="ctls" id="fCtl" style="max-width:620px"></div>
+</div>
+<div class="tbl" style="margin-top:12px"><table>
+<thead><tr><th>Scanner</th><th>Site</th><th>Operating h</th><th>Available h</th><th>In-room h (OP / IP / ED)</th><th>Hours requested</th><th>Blocks (OP / IP / ED)</th></tr></thead>
+<tbody id="fleetTable"></tbody></table></div>
+
+<h2>14. Measures that exist only for a fleet</h2>
+<p class="read">Some questions cannot be asked of one scanner: do we need another one, is work in the wrong place, where are the idle hours? These follow the same rule of adding hours before dividing, and update with the fleet above.</p>
+<div class="cards" id="fleetCards"></div>
+
+<h2>15. Who asks, and which ratio answers</h2>
+<div class="tbl"><table>
+<thead><tr><th>Stakeholder</th><th>Usual question</th><th>Ratio to bring</th><th>Usual view</th></tr></thead>
+<tbody>
+<tr><td>COO, finance</td><td>Is the capital earning its keep? Do we buy another?</td><td>Calendar occupancy; scanners' worth of demand</td><td>Modality, system</td></tr>
+<tr><td>Modality manager</td><td>Are the rooms ready when open? Where do hours leak?</td><td>Availability; occupancy; idle hours</td><td>Scanner, site</td></tr>
+<tr><td>Scheduler, access team</td><td>Is the template right? Who is not showing?</td><td>Slot fill, completion, yield, slot fit</td><td>Scanner, setting</td></tr>
+<tr><td>Technologists</td><td>Why do days run late?</td><td>Slot fit; overtime; protocol-time performance</td><td>Scanner, protocol</td></tr>
+<tr><td>ED, inpatient leaders</td><td>Why do our patients wait?</td><td>Demand load; setting occupancy within blocks</td><td>Setting</td></tr>
+<tr><td>Radiologists, protocol owners</td><td>Are protocols efficient?</td><td>Scan efficiency; first-pass rate; protocol-time performance</td><td>Protocol, modality</td></tr>
+</tbody></table></div>
+
+<h2>16. Rules for reporting utilization</h2>
+<ul class="rules">
+<li>Never write "utilization" alone. Name the ratio, and state its numerator and denominator in hours or counts.</li>
+<li>Keep both halves over the same period and the same scanners.</li>
+<li>Roll up by adding hours, then dividing. Show the spread (lowest to highest scanner) next to any pooled number.</li>
+<li>Report demand load next to occupancy; a full scanner and a long waitlist are different problems.</li>
+<li>Report overtime separately rather than letting it push occupancy above 100%.</li>
+<li>State the data sources and the refresh time; a Clarity report shows yesterday at best.</li>
+<li>Published figures use their own definitions. Ontario's 2018 audit reported scanner use against 24/7 capacity, a calendar-hour denominator; Medicare's practice-expense formula assumes a 90% utilization rate for costly imaging equipment over a 50-hour week. Translate before you compare.</li>
+</ul>
+
+<h2>Drills</h2>
+<div class="drills" id="drills"></div>
+<div class="task" id="task" hidden></div>
+
+<h2>Quick quiz</h2>
+<div class="quiz" id="quiz"></div>
+
+<h2>References</h2>
+<ol class="refs">
+  <li>Office of the Auditor General of Ontario. MRI and CT scanning services (value-for-money audit, section 3.08). In: 2018 Annual Report, Volume 1. Toronto: Queen's Printer for Ontario; 2018.</li>
+  <li>Tokur S, Lederle K, Terris DD, Jarczok MN, Bender S, Schoenberg SO, Weisser G. Process analysis to reduce MRI access time at a German University Hospital. Int J Qual Health Care. 2012;24(1):95–99. doi:10.1093/intqhc/mzr077</li>
+  <li>Fixler T, Wright JG. Identification and use of operating room efficiency indicators: the problem of definition. Can J Surg. 2013;56(4):224–226. doi:10.1503/cjs.020712</li>
+  <li>van Sambeek JRC, Joustra PE, Das SF, Bakker PJ, Maas M. Reducing MRI access times by tackling the appointment-scheduling strategy. BMJ Qual Saf. 2011;20(12):1075–1080.</li>
+  <li>Beker K, Garces-Descovich A, Mangosing J, Cabral-Goncalves I, Hallett D, Mortele KJ. Optimizing MRI logistics: prospective analysis of performance, efficiency, and patient throughput. AJR Am J Roentgenol. 2017;209(4):836–844.</li>
+  <li>Frydrychowicz A, Boppel T, Sieber V, et al. Automatic, log file-based process analysis of a clinical 1.5T MR scanner: a proof-of-concept study. Rofo. 2021;193(8):919–927. doi:10.1055/a-1346-0028</li>
+  <li>Petroianu LPG, Li L, Mieloszyk RJ, Mastrangelo CM, Stapleton S, Hall C. MRI log file analysis for workflow improvement. Curr Probl Diagn Radiol. 2024;53(2):192–200.</li>
+  <li>American Taxpayer Relief Act of 2012, Pub L No. 112-240, §635 (equipment utilization rate for advanced diagnostic imaging in the Medicare physician fee schedule).</li>
+  <li>NEMA. Digital Imaging and Communications in Medicine (DICOM) PS3.4: Service Class Specifications, Modality Performed Procedure Step SOP Classes. Rosslyn, VA: NEMA.</li>
+</ol>
+<p class="foot">Teaching simulation. The scanner week, visit times and eight-scanner fleet are synthetic examples, and the ratio names follow the definitions on this page; published reports and vendors may label the same ratios differently. Epic module and field names are typical but vary by local build. The video uses synthetic voices and fictional characters. For teaching only; not for clinical use.</p>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id), $$=s=>[...document.querySelectorAll(s)];
+const pc=(a,b)=>b>0?Math.round(100*a/b)+"%":"—";
+const h1=x=>(Math.round(x*10)/10).toString().replace(/\.0$/,"");
+const hh=x=>h1(x)+" h";
+
+/* ---------- one scanner's week ---------- */
+const S0={days:5,start:7,end:23,short:8,down:4,slot:45,booked:84,done:72,pos:5,scan:30,exit:5,turn:5,demand:100,techs:2};
+let S={...S0};
+const CT={
+ days:["Days open",5,7,1,v=>["Mon–Fri","Mon–Sat","All 7"][v-5]],
+ start:["Opens at",0,12,1,v=>v+":00"],
+ end:["Closes at",13,24,1,v=>v+":00"],
+ short:["Unstaffed hours",0,40,1,v=>v+" h"],
+ down:["Downtime",0,40,1,v=>v+" h"],
+ slot:["Slot length",10,90,5,v=>v+" min"],
+ booked:["Booked slots",0,300,1,v=>v],
+ done:["Completed exams",0,300,1,v=>v],
+ pos:["Positioning",1,20,1,v=>v+" min"],
+ scan:["Scanning",3,60,1,v=>v+" min"],
+ exit:["Exit",1,15,1,v=>v+" min"],
+ turn:["Turnover",0,30,1,v=>v+" min"],
+ demand:["Requests a week",0,320,1,v=>v+" exams"],
+ techs:["Technologists",1,3,0.5,v=>v]
+};
+function M(s=S){
+  const op=s.days*(s.end-s.start), st=Math.max(0,op-s.short), av=Math.max(0,st-s.down);
+  const off=Math.floor(av*60/s.slot+1e-9), bk=Math.min(s.booked,off), ex=Math.min(s.done,bk);
+  const inMin=s.pos+s.scan+s.exit, cyc=inMin+s.turn;
+  const inR=ex*inMin/60, scH=ex*s.scan/60, tH=ex*s.turn/60, com=inR+tH, slotH=off*s.slot/60, need=s.demand*cyc/60;
+  return {op,st,av,off,bk,ex,inMin,cyc,inR,scH,tH,com,slotH,need,idle:Math.max(0,av-com),over:Math.max(0,com-av)};
+}
+function clamp(){
+  const op=S.days*(S.end-S.start);
+  S.short=Math.min(S.short,op); S.down=Math.min(S.down,Math.max(0,op-S.short));
+  const m=M(); S.booked=Math.min(S.booked,m.off); S.done=Math.min(S.done,S.booked);
+}
+const CASES=[
+ {id:"sample",t:"Sample MRI week",o:{},n:"The sample MRI week from the video: open 7:00–23:00 on weekdays (80 h), short a technologist for 8 evening hours, down 4 hours on Monday morning. 72 exams of 40 minutes in the room: 48 in-room hours. Change anything to explore."},
+ {id:"short",t:"Short-staffed evenings",o:{short:20},n:"Twenty operating hours a week have no full crew. Available hours fall to 56, so the same 72 exams now fill more of them: occupancy rises to 86% while not one more patient was scanned. A shrinking denominator flatters occupancy."},
+ {id:"down",t:"Down for two days",o:{down:28,booked:56,done:48},n:"A gradient coil failure takes the scanner down for most of Monday and Tuesday (28 h). Exams fall by a third, yet occupancy of the remaining hours stays near 73%. Occupancy cannot see the lost capacity; availability can."},
+ {id:"ext",t:"Open Saturdays too",o:{days:6},n:"Saturday is added with the same 16 open hours, but the same 72 exams are done. Occupancy falls from 71% to 57%; calendar occupancy does not move (29%), because it never depended on how long we open."},
+ {id:"noshow",t:"Many no-shows",o:{booked:88,done:64},n:"Almost every slot is booked (98% fill), but 24 patients do not arrive or cancel late. Completion falls to 73% and slot yield to 71%. The scheduler's number looks excellent while hours sit idle."},
+ {id:"ct",t:"CT, 15-minute slots",o:{slot:15,pos:3,scan:5,exit:2,turn:5,booked:250,done:236,demand:260},n:"The same 68 available hours as a CT room: 15-minute slots give 272 slots. Each visit is 10 minutes in the room, of which only 5 are scanning, so scan efficiency is 50% and occupancy 58% even with most slots done."}
+];
+let caseId="sample";
+function setCase(id){const c=CASES.find(x=>x.id===id);caseId=id;S={...S0,...c.o};clamp();render();note(c.n);mkScen();}
+function custom(){if(caseId!==null){caseId=null;mkScen();}note("<b>Custom settings.</b> Every view on the page now uses your week. Choose a case above to start again.");}
+function note(t){$("note").innerHTML=t;}
+function mkScen(){$("scen").innerHTML="";CASES.forEach(c=>{const b=document.createElement("button");b.textContent=c.t;b.setAttribute("aria-pressed",caseId===c.id);b.onclick=()=>setCase(c.id);$("scen").appendChild(b);});}
+
+/* control rows bound to S */
+let uid=0;
+function mkCtls(){
+  $$(".ctls[data-ctl]").forEach(box=>{box.dataset.ctl.split(" ").forEach(k=>{
+    const [lab,mn,mx,stp]=CT[k], id="c"+(uid++);
+    const r=document.createElement("div");r.className="ctl";
+    r.innerHTML=`<label for="${id}">${lab}</label><input type="range" id="${id}" data-k="${k}" min="${mn}" max="${mx}" step="${stp}"><output data-o="${k}"></output>`;
+    box.appendChild(r);
+    r.querySelector("input").addEventListener("input",e=>{S[k]=+e.target.value;
+      if(k==="start"&&S.end-S.start<1)S.end=S.start+1; if(k==="end"&&S.end-S.start<1)S.start=S.end-1;
+      if(k==="done"&&S.done>S.booked)S.booked=S.done;
+      clamp();custom();render();});
+  });});
+}
+function syncCtls(m){
+  const op=m.op;
+  const maxes={short:Math.min(40,op),down:Math.min(40,Math.max(0,op-S.short)),booked:Math.max(1,m.off),done:Math.max(1,m.off)};
+  $$("input[data-k]").forEach(i=>{const k=i.dataset.k;if(maxes[k]!==undefined)i.max=maxes[k];if(k==="demand")i.max=Math.max(320,Math.ceil(S.demand/40)*40);i.value=S[k];});
+  $$("output[data-o]").forEach(o=>{const k=o.dataset.o;o.textContent=CT[k][4](S[k]);});
+}
+
+/* week grid */
+const cv=$("week"),ctx=cv.getContext("2d");
+const DPR=Math.min(2,window.devicePixelRatio||1);
+cv.width=760*DPR;cv.height=470*DPR;ctx.scale(DPR,DPR);
+const DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+function cells(m){
+  const st=[...Array(7)].map(()=>Array(24).fill("closed"));
+  const open=[];
+  for(let d=0;d<7;d++)for(let h=0;h<24;h++)if(d<S.days&&h>=S.start&&h<S.end){st[d][h]="open";open.push([d,h]);}
+  open.slice().sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,S.short).forEach(([d,h])=>st[d][h]="short");
+  const staffed=open.filter(([d,h])=>st[d][h]==="open").sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  staffed.slice(0,S.down).forEach(([d,h])=>st[d][h]="down");
+  const fill=[...Array(7)].map(()=>Array(24).fill(0));
+  const avD=[...Array(7)].map((_,d)=>st[d].filter(x=>x==="open").length), avT=avD.reduce((a,b)=>a+b,0);
+  const busy=Math.min(m.com,m.av);
+  for(let d=0;d<7;d++){let left=avT?busy*avD[d]/avT:0;for(let h=0;h<24;h++)if(st[d][h]==="open"){const f=Math.min(1,left);fill[d][h]=f;left-=f;}}
+  return {st,fill};
+}
+function drawWeek(m){
+  const W=760,H=470,L=44,T=28,cw=(W-L-6)/7,ch=(H-T-6)/24;
+  ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);
+  ctx.font="600 13px Instrument Sans, system-ui, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+  DAYS.forEach((d,i)=>{ctx.fillStyle=i<S.days?"#E6ECEF":"#6d7882";ctx.fillText(d,L+cw*i+cw/2,T/2);});
+  ctx.font="11px Instrument Sans, system-ui, sans-serif";ctx.textAlign="right";
+  for(let h=0;h<=24;h+=3){ctx.fillStyle="#8d9aa5";ctx.fillText(String(h).padStart(2,"0")+":00",L-6,T+h*ch);}
+  const {st,fill}=cells(m);
+  const tot=m.inMin+S.turn||1, fs=S.scan/tot, fp=S.pos/tot, fx=S.exit/tot, ft=S.turn/tot;
+  for(let d=0;d<7;d++)for(let h=0;h<24;h++){
+    const x=L+d*cw+1.5,y=T+h*ch+1,w=cw-3,hh2=ch-2,s=st[d][h];
+    if(s==="closed"){ctx.fillStyle="#161c22";ctx.fillRect(x,y,w,hh2);continue;}
+    if(s==="short"){ctx.fillStyle="#2a210a";ctx.fillRect(x,y,w,hh2);ctx.save();ctx.beginPath();ctx.rect(x,y,w,hh2);ctx.clip();ctx.strokeStyle="#6b5216";ctx.lineWidth=2.2;for(let k=-hh2;k<w;k+=7){ctx.beginPath();ctx.moveTo(x+k,y+hh2);ctx.lineTo(x+k+hh2,y);ctx.stroke();}ctx.restore();continue;}
+    if(s==="down"){ctx.fillStyle="#7a2626";ctx.fillRect(x,y,w,hh2);continue;}
+    ctx.fillStyle="#1d2630";ctx.fillRect(x,y,w,hh2);ctx.strokeStyle="#3c4b58";ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,w-1,hh2-1);
+    const f=fill[d][h];if(f<=0)continue;
+    let xx=x;const seg=(fr,col)=>{const ww=w*f*fr;ctx.fillStyle=col;ctx.fillRect(xx,y,ww,hh2);xx+=ww;};
+    seg(fp,"#2b7f92");seg(fs,"#56c3d8");seg(fx,"#2b7f92");seg(ft,"#C98A0C");
+  }
+  $("capw").textContent=`${hh(m.av)} available · ${hh(m.inR)} with a patient in the room`;
+}
+
+/* ladder and tiles */
+function rLadder(m){
+  const R=[["Calendar",168,"c-cap"],["Operating",m.op,"c-cap"],["Staffed",m.st,"c-cap"],["Available",m.av,"c-cap"],["Slot hours offered",m.slotH,"c-set"],["Committed (in-room + turnover)",m.com,"c-turn"],["In-room",m.inR,"c-in"],["Scanning",m.scH,"c-in"]];
+  $("ladder").innerHTML=R.map(([n,v,c],i)=>`<div class="rung"><span>${n}</span><div class="trk"><div class="fill ${c}" style="width:${Math.min(100,100*v/168)}%;opacity:${i<4?1-.16*i:1}"></div></div><output>${hh(v)}</output></div>`).join("");
+}
+function rTiles(m){
+  const T=[["Operating coverage",m.op,168,"operating","calendar"],["Availability",m.av,m.op,"available","operating"],["Occupancy",m.inR,m.av,"in-room","available"],["Calendar occupancy",m.inR,168,"in-room","calendar"],["Slot yield",m.ex,m.off,"exams","slots offered",1],["Demand load",m.need,m.av,"needed","available"]];
+  $("tiles").innerHTML=T.map(([n,a,b,na,da,cnt])=>`<div class="tile"><div class="k">${n}</div><div class="v">${pc(a,b)}</div><div class="f">${cnt?a:hh(a)} ${na} ÷ ${cnt?b:hh(b)} ${da}</div></div>`).join("");
+}
+
+/* ratio builder */
+const QN={scan:["Scanning hours",m=>m.scH],inR:["In-room hours",m=>m.inR],com:["Committed hours (in-room + turnover)",m=>m.com],av:["Available hours",m=>m.av],st:["Staffed hours",m=>m.st],op:["Operating hours",m=>m.op]};
+const QD={cal:["Calendar hours",()=>168],op:["Operating hours",m=>m.op],st:["Staffed hours",m=>m.st],av:["Available hours",m=>m.av],inR:["In-room hours",m=>m.inR]};
+const NAMES={"inR/av":["Occupancy","the core operations measure: how much ready time holds a patient. Modality managers."],
+ "inR/op":["Operating occupancy","use of the open hours, blind to staffing and downtime."],
+ "inR/cal":["Calendar occupancy","use of the whole week; the capital-asset view. COO and finance."],
+ "inR/st":["Staffed occupancy","rarely reported; it hides downtime inside the denominator."],
+ "com/av":["Turnover-adjusted occupancy","time the room was committed to patients, turnover included; what is left can still be booked."],
+ "com/op":["Committed share of operating hours","not a standard ratio; prefer the available-hour version."],
+ "com/cal":["Committed share of the week","not a standard ratio."],
+ "scan/av":["Active scanning share","only the minutes the magnet acquires images, over ready time."],
+ "scan/inR":["Scan efficiency","how much of the in-room time is acquisition; positioning and exit are the rest. Protocol owners."],
+ "scan/cal":["Scanning share of the week","not a standard ratio; occasionally quoted by vendors."],
+ "op/cal":["Operating coverage","how long we open, as a share of the week. Leadership."],
+ "st/op":["Staffing coverage","open hours with a full crew. Technologist manager."],
+ "av/st":["Uptime","staffed hours not lost to downtime. Service and biomedical engineering."],
+ "av/op":["Availability","open hours that are crewed and working: staffing × uptime."],
+ "av/cal":["Available share of the week","not a standard ratio; equals coverage × availability."],
+ "st/cal":["Staffed share of the week","not a standard ratio."]};
+function mkBuilder(){
+  $("bNum").innerHTML=Object.entries(QN).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join("");
+  $("bDen").innerHTML=Object.entries(QD).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join("");
+  $("bNum").value="inR";$("bDen").value="av";
+  $("bNum").onchange=$("bDen").onchange=()=>rBuilder(M());
+}
+function rBuilder(m){
+  const n=$("bNum").value,d=$("bDen").value,a=QN[n][1](m),b=QD[d][1](m);
+  $("bT").textContent=hh(a);$("bU").textContent=hh(b);$("bRes").textContent=pc(a,b);
+  const nm=NAMES[n+"/"+d];
+  if(n===d)$("bMsg").innerHTML="A quantity over itself is always 100%. Pick two different levels.";
+  else if(a>b+1e-9)$("bMsg").innerHTML=`<b>Upside down.</b> ${QN[n][0]} is a higher rung than ${QD[d][0].toLowerCase()}; a utilization ratio divides a lower rung by a higher one.`;
+  else if(nm)$("bMsg").innerHTML=`<b>${nm[0]}</b>: ${nm[1]}`;
+  else $("bMsg").innerHTML="Not a standard ratio on this page. If you need it, name it by its parts.";
+}
+
+/* try buttons in section 4 */
+function rTry(m){
+  const b=M({...S0});
+  const d=(x,y)=>x===y?"":` (${x>y?"+":""}${h1(x-y)})`;
+  $("l-op").textContent=hh(m.op);$("l-st").textContent=hh(m.st);$("l-av").textContent=hh(m.av);
+  $("tryMsg").innerHTML=`Calendar 168 h → operating ${hh(m.op)}${d(m.op,b.op)} → staffed ${hh(m.st)}${d(m.st,b.st)} → available ${hh(m.av)}${d(m.av,b.av)}. Availability ${pc(m.av,m.op)}, occupancy ${pc(m.inR,m.av)}.`;
+}
+$$("[data-try]").forEach(bt=>bt.onclick=()=>{const t=bt.dataset.try;
+  if(t==="reset"){setCase("sample");return;}
+  if(t==="sat")S.days=Math.min(7,S.days+1);
+  if(t==="short")S.short+=4;
+  if(t==="down")S.down+=14;
+  clamp();custom();render();});
+
+/* slots */
+$$("[data-pre]").forEach(bt=>bt.onclick=()=>{setCase(bt.dataset.pre==="ct"?"ct":"sample");});
+function rSlots(m){
+  const g=$("slotGrid");g.classList.toggle("sm",m.off>150);
+  let q="";for(let i=0;i<m.off;i++)q+=`<i class="${i<m.ex?"k":i<m.bk?"l":""}"></i>`;g.innerHTML=q;
+  g.setAttribute("aria-label",`${m.off} slots offered: ${m.ex} completed, ${m.bk-m.ex} booked but not done, ${m.off-m.bk} not booked`);
+  $("slotCap").textContent=`${hh(m.av)} available ÷ ${S.slot} min = ${m.off} slots offered (${hh(m.slotH)} of slot time)`;
+  const fit=m.cyc/S.slot;
+  $("slotChips").innerHTML=[["Slot fill",pc(m.bk,m.off),`${m.bk} / ${m.off}`],["Completion",pc(m.ex,m.bk),`${m.ex} / ${m.bk}`],["Slot yield",pc(m.ex,m.off),`${m.ex} / ${m.off}`],["Slot fit",Math.round(100*fit)+"%",`${m.cyc} / ${S.slot} min`]]
+   .map(([a,b,c])=>`<span class="chip">${a} <b>${b}</b><br><span class="hint">${c}</span></span>`).join("");
+}
+
+/* visit */
+function rVisit(m){
+  const sc=Math.max(m.cyc,S.slot), w=x=>100*x/sc, px=($("visit").clientWidth||600)/100;
+  const seg=(x,c,t,cl)=>x>0?`<div class="${cl||""}" style="width:${w(x)}%;background:${c}" title="${t} ${x} min">${w(x)*px>t.length*8+22?t+" "+x:w(x)*px>16?x:""}</div>`:"";
+  $("visit").innerHTML=seg(S.pos,"var(--cyan2)","Position")+seg(S.scan,"var(--cyan)","Scan","sv")+seg(S.exit,"var(--cyan2)","Exit")+seg(S.turn,"var(--amber)","Turn","tv");
+  $("visit").setAttribute("aria-label",`Visit: positioning ${S.pos}, scanning ${S.scan}, exit ${S.exit}, turnover ${S.turn} minutes; slot ${S.slot} minutes`);
+  $("slotbox").style.width=w(S.slot)+"%";$("slotlab").textContent=`slot: ${S.slot} min`;
+  const fit=m.cyc/S.slot;
+  $("visitChips").innerHTML=[["In room",m.inMin+" min"],["Room committed",m.cyc+" min"],["Scan efficiency",pc(S.scan,m.inMin)],["Slot fit",Math.round(100*fit)+"%"]].map(([a,b])=>`<span class="chip">${a} <b>${b}</b></span>`).join("");
+  const v=$("visitMsg");v.className="msg"+(fit>1.001?" warn":"");
+  const ov=m.cyc-S.slot, nv=Math.ceil(S.slot/Math.max(1,ov));
+  v.textContent=fit>1.001?`Each visit overruns its slot by ${ov} min, so after ${nv} visit${nv>1?"s":""} (about ${h1(nv*S.slot/60)} h into the day) the schedule is a whole slot behind. Over ${m.ex} exams that is ${hh(m.ex*ov/60)} a week pushed past closing time unless slots are lengthened.`
+   :fit<0.999?`Slots are ${S.slot-m.cyc} min longer than the visit: ${hh(m.ex*(S.slot-m.cyc)/60)} a week of booked but empty room time.`
+   :"The visit fills its slot exactly; the day neither drifts late nor wastes time.";
+}
+
+/* bars */
+function bar(n,sub,len,part,cls,val,scale){return `<div class="b"><span>${n}${sub?`<small>${sub}</small>`:""}</span><div class="trk" style="width:${Math.max(2,100*len/scale)}%"><div class="fill ${cls}" style="width:${len>0?Math.min(100,100*part/len):0}%"></div></div><output>${val}</output></div>`;}
+function rDen(m){
+  $("denBars").innerHTML=[["Calendar","calendar occupancy",168],["Operating","operating occupancy",m.op],["Staffed","staffed occupancy",m.st],["Available","occupancy",m.av]]
+   .map(([n,s,d])=>bar(n,s+" · "+hh(d),d,m.inR,"c-in",pc(m.inR,d),168)).join("");
+  $("denMsg").innerHTML=`The same ${hh(m.inR)} of patient time reads ${pc(m.inR,168)}, ${pc(m.inR,m.op)}, ${pc(m.inR,m.st)} or ${pc(m.inR,m.av)}. Bar length is the denominator; the filled part is the numerator.`;
+}
+function rNum(m){
+  $("numBars").innerHTML=[["Scanning","active scanning share",m.scH,"c-scan"],["In-room","occupancy",m.inR,"c-in"],["Committed","turnover-adjusted",m.com,"c-turn"]]
+   .map(([n,s,v,c])=>bar(n,s+" · "+hh(v),m.av,v,c,pc(v,m.av),m.av||1)).join("");
+  $("numMsg").innerHTML=m.over>0?`Committed time exceeds available hours by ${hh(m.over)}: that work happened in overtime.`:`Room left to book this week: ${hh(m.idle)} of ${hh(m.av)} available.`;
+  const rows=[["Operating coverage","Operating hours","Calendar hours",m.op,168],["Staffing coverage","Staffed hours","Operating hours",m.st,m.op],["Uptime","Available hours","Staffed hours",m.av,m.st],["Availability","Available hours","Operating hours",m.av,m.op],["Occupancy","In-room hours","Available hours",m.inR,m.av],["Operating occupancy","In-room hours","Operating hours",m.inR,m.op],["Calendar occupancy","In-room hours","Calendar hours",m.inR,168],["Turnover-adjusted occupancy","Committed hours","Available hours",m.com,m.av],["Active scanning share","Scanning hours","Available hours",m.scH,m.av],["Scan efficiency","Scanning hours","In-room hours",m.scH,m.inR]];
+  $("ratioTable").innerHTML=rows.map(([t,n,d,a,b])=>`<tr><td><b>${t}</b></td><td>${n}</td><td>${d}</td><td class="num">${hh(a)} ÷ ${hh(b)} = ${pc(a,b)}</td></tr>`).join("");
+}
+
+/* levers */
+let levBase=null;
+function rLev(m){
+  const cov=m.op/168, av=m.op?m.av/m.op:0, oc=m.av?m.inR/m.av:0;
+  $("levs").innerHTML=`<span title="operating coverage">${Math.round(cov*100)}%</span>×<span title="availability">${Math.round(av*100)}%</span>×<span title="occupancy">${Math.round(oc*100)}%</span><span class="eq">=</span><span style="border-color:var(--cyan)"><b>${pc(m.inR,168)}</b></span>`;
+  const w=x=>100*x/168;
+  $("nest").innerHTML=`<div class="c-cap" style="width:${w(m.op)}%;opacity:.35"></div><div class="c-cap" style="width:${w(m.av)}%;opacity:.7"></div><div class="c-in" style="width:${w(m.inR)}%"></div>`;
+  $("nest").setAttribute("aria-label",`Of 168 hours: ${hh(m.op)} operating, ${hh(m.av)} available, ${hh(m.inR)} in-room`);
+}
+$$("[data-lev]").forEach(bt=>bt.onclick=()=>{const t=bt.dataset.lev, b=M();
+  if(t==="reset"){setCase("sample");$("levMsg").textContent="";return;}
+  if(t==="open"){if(S.end<=22)S.end+=2;else S.start=Math.max(0,S.start-2);}
+  if(t==="avail"){S.short=Math.floor(S.short/2);S.down=Math.floor(S.down/2);}
+  if(t==="occ"){const off=M().off;S.booked=Math.min(off,S.booked+8);S.done=Math.min(S.booked,S.done+8);}
+  clamp();custom();render();const m=M();
+  const ch=(n,x,y)=>`${n} ${Math.round(100*y)}% → ${Math.round(100*x)}%`;
+  $("levMsg").innerHTML={open:"Coverage rose, but with the same exams occupancy fell: the extra hours stay empty until they are booked. Calendar occupancy is unchanged.",
+   avail:"Availability rose. With the same exams, occupancy falls by the same factor and calendar occupancy does not move: freed hours only count once patients fill them.",
+   occ:"Only occupancy moved, and it carried calendar occupancy with it: more exams in the same ready hours."}[t]+" "+[ch("Coverage",m.op/168,b.op/168),ch("availability",m.op?m.av/m.op:0,b.op?b.av/b.op:0),ch("occupancy",m.av?m.inR/m.av:0,b.av?b.inR/b.av:0),ch("calendar occupancy",m.inR/168,b.inR/168)].join("; ")+".";
+});
+
+/* output */
+function rOut(m){
+  const worked=S.techs*m.st;
+  $("outChips").innerHTML=[["Throughput",(m.av?(m.ex/m.av).toFixed(2):"—"),`${m.ex} exams ÷ ${hh(m.av)} available`],["Exams per staffed hour",(m.st?(m.ex/m.st).toFixed(2):"—"),`${m.ex} ÷ ${hh(m.st)}`],["Technologist productivity",(worked?(m.ex/worked).toFixed(2):"—"),`${m.ex} exams ÷ ${hh(worked)} worked`]]
+   .map(([a,b,c])=>`<span class="chip">${a} <b>${b}</b><br><span class="hint">${c}</span></span>`).join("");
+}
+
+/* demand */
+function rDem(m){
+  const sc=Math.max(m.need,m.av,1)*1.05;
+  $("demBars").innerHTML=bar("Hours requested",S.demand+" exams × "+m.cyc+" min",m.need,m.need,"c-turn",hh(m.need),sc)+bar("Available hours","committed part filled",m.av,m.com,"c-in",hh(m.av),sc);
+  const unb=(m.off-m.bk)*S.slot/60, ns=(m.bk-m.ex)*S.slot/60, rem=m.av-m.slotH, fitd=m.ex*(S.slot-m.cyc)/60;
+  $("demChips").innerHTML=[["Demand load",pc(m.need,m.av)],["Occupancy",pc(m.inR,m.av)],["Waitlist change",(S.demand-m.ex>=0?"+":"")+(S.demand-m.ex)+" exams/wk"],["Idle available hours",hh(m.idle)]].map(([a,b])=>`<span class="chip">${a} <b>${b}</b></span>`).join("");
+  const parts=[[unb,"unbooked slots"],[ns,"no-shows and late cancellations"],[rem,"time too short for a slot"],[fitd,fitd>=0?"slots longer than visits":"visits longer than slots"]].filter(p=>Math.abs(p[0])>=0.05);
+  $("demMsg").innerHTML=(m.need>m.av?`Requests need ${pc(m.need,m.av)} of the available hours, so the waitlist grows by about ${Math.max(0,S.demand-m.ex)} exams a week. `:`Requests fit in the available hours. `)+(m.idle>0.05?`Yet ${hh(m.idle)} sat idle: `+parts.map(p=>`${hh(p[0])} ${p[1]}`).join(", ")+".":"No available hour was left idle.");
+}
+
+/* ---------- pooling ---------- */
+const P0={ai:150,aa:160,bi:6,ba:40};let P={...P0};
+const PC={ai:["A in-room",0,168],aa:["A available",1,168],bi:["B in-room",0,168],ba:["B available",1,168]};
+function mkPool(){
+  Object.entries(PC).forEach(([k,[lab,mn,mx]])=>{const id="p"+k,r=document.createElement("div");r.className="ctl";
+    r.innerHTML=`<label for="${id}">${lab}</label><input type="range" id="${id}" min="${mn}" max="${mx}" step="1"><output id="${id}o"></output>`;$("poolCtl").appendChild(r);
+    r.querySelector("input").addEventListener("input",e=>{P[k]=+e.target.value;if(P.ai>P.aa)P.ai=P.aa;if(P.bi>P.ba)P.bi=P.ba;rPool();});});
+}
+function rPool(){
+  Object.keys(PC).forEach(k=>{$("p"+k).value=P[k];$("p"+k+"o").textContent=P[k]+" h";});
+  const a=P.ai/P.aa,b=P.bi/P.ba,avg=(a+b)/2,pool=(P.ai+P.bi)/(P.aa+P.ba),sc=Math.max(P.aa,P.ba,1);
+  $("poolBars").innerHTML=bar("Scanner A",hh(P.ai)+" of "+hh(P.aa),P.aa,P.ai,"c-in",pc(P.ai,P.aa),sc)+bar("Scanner B",hh(P.bi)+" of "+hh(P.ba),P.ba,P.bi,"c-in",pc(P.bi,P.ba),sc);
+  $("poolChips").innerHTML=`<span class="chip">Average of the two percentages <b>${Math.round(avg*100)}%</b><br><span class="hint">(${pc(P.ai,P.aa)} + ${pc(P.bi,P.ba)}) ÷ 2: wrong</span></span><span class="chip" style="border-color:var(--cyan)">Pooled <b>${Math.round(pool*100)}%</b><br><span class="hint">${hh(P.ai+P.bi)} ÷ ${hh(P.aa+P.ba)}: add first, then divide</span></span>`;
+}
+
+/* ---------- fleet ---------- */
+const FL0=[
+ {n:"MRI 1",site:"Main hospital",mod:"MRI",op:112,av:100,ir:{OP:40,IP:34,ED:4},need:92,blk:{OP:55,IP:40,ED:5}},
+ {n:"MRI 2",site:"Main hospital",mod:"MRI",op:80,av:72,ir:{OP:62},need:75},
+ {n:"CT 1",site:"Main hospital",mod:"CT",op:168,av:160,ir:{IP:20,ED:70},need:95,blk:{OP:0,IP:30,ED:130}},
+ {n:"CT 2",site:"Main hospital",mod:"CT",op:112,av:104,ir:{OP:30,IP:50,ED:8},need:100,blk:{OP:40,IP:50,ED:14}},
+ {n:"MRI 3",site:"East center",mod:"MRI",op:80,av:68,ir:{OP:48},need:75},
+ {n:"CT 3",site:"East center",mod:"CT",op:60,av:56,ir:{OP:22},need:24},
+ {n:"MRI 4",site:"West center",mod:"MRI",op:60,av:54,ir:{OP:26},need:28},
+ {n:"CT 4",site:"West center",mod:"CT",op:50,av:46,ir:{OP:30},need:32}];
+const cp=o=>JSON.parse(JSON.stringify(o));
+let FL=cp(FL0),fView="scanner",fMetric="occ",fSel=0;
+const irT=s=>Object.values(s.ir).reduce((a,b)=>a+b,0);
+const VIEWS=[["scanner","Scanner"],["site","Site"],["mod","Modality"],["setting","Setting"],["sys","System"]];
+const METRICS=[["occ","Occupancy"],["cal","Calendar occupancy"],["idle","Idle hours"],["dem","Demand load"]];
+function groups(){
+  if(fView==="setting"){
+    const blocked=FL.filter(s=>s.blk), un=FL.filter(s=>!s.blk);
+    const g=["OP","IP","ED"].map(k=>({n:{OP:"Outpatient blocks",IP:"Inpatient blocks",ED:"ED blocks"}[k],sub:blocked.filter(s=>s.blk[k]>0).map(s=>s.n).join(", "),
+      ir:blocked.reduce((a,s)=>a+(s.ir[k]||0),0),av:blocked.reduce((a,s)=>a+s.blk[k],0),n168:0,need:null}));
+    g.push({n:"Scanners without blocks",sub:un.map(s=>s.n).join(", "),ir:un.reduce((a,s)=>a+irT(s),0),av:un.reduce((a,s)=>a+s.av,0),n168:un.length,need:un.reduce((a,s)=>a+s.need,0)});
+    return g;
+  }
+  const key={scanner:s=>s.n,site:s=>s.site,mod:s=>s.mod,sys:()=>"System"}[fView];
+  const map=new Map();FL.forEach(s=>{const k=key(s);if(!map.has(k))map.set(k,[]);map.get(k).push(s);});
+  return [...map].map(([k,arr])=>({n:k,sub:fView==="scanner"?arr[0].site:arr.map(s=>s.n).join(", "),ir:arr.reduce((a,s)=>a+irT(s),0),av:arr.reduce((a,s)=>a+s.av,0),n168:arr.length,need:arr.reduce((a,s)=>a+s.need,0)}));
+}
+function val(g){return {occ:g.av?g.ir/g.av:0,cal:g.n168?g.ir/(g.n168*168):null,idle:Math.max(0,g.av-g.ir),dem:g.need==null?null:(g.av?g.need/g.av:0)}[fMetric];}
+function mkSeg(el,arr,get,set){el.innerHTML="";arr.forEach(([k,t])=>{const b=document.createElement("button");b.textContent=t;b.dataset.v=k;b.onclick=()=>{set(k);rFleet();};el.appendChild(b);});}
+function rFleet(){
+  $$("#fView button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===fView));
+  $$("#fMetric button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===fMetric));
+  const G=groups().map(g=>({...g,v:val(g)})).sort((a,b)=>(b.v??-1)-(a.v??-1));
+  const tIr=FL.reduce((a,s)=>a+irT(s),0),tAv=FL.reduce((a,s)=>a+s.av,0),tNeed=FL.reduce((a,s)=>a+s.need,0);
+  const sys={occ:tIr/tAv,cal:tIr/(FL.length*168),idle:null,dem:tNeed/tAv}[fMetric];
+  const pct=fMetric!=="idle", vals=G.map(g=>g.v).filter(v=>v!=null), mx=pct?Math.max(1,...vals,sys||0):Math.max(1,...vals);
+  $("fleetBars").innerHTML=G.map(g=>{const v=g.v;const w=v==null?0:100*v/mx;
+    return `<div class="b"><span>${g.n}<br><small>${g.sub}</small></span><div class="trk">${v==null?"":`<div class="fill ${fMetric==="idle"?"c-cap":"c-in"}" style="width:${w}%"></div>`}${pct&&sys!=null&&fView!=="sys"?`<div class="sys" style="left:${100*sys/mx}%" title="system ${Math.round(sys*100)}%"></div>`:""}</div><output>${v==null?"n/a":pct?Math.round(v*100)+"%":hh(v)}</output></div>`;}).join("");
+  const sc=FL.map(s=>irT(s)/s.av), avg=sc.reduce((a,b)=>a+b,0)/sc.length;
+  const msgs={occ:`System occupancy ${Math.round(100*tIr/tAv)}% (${hh(tIr)} ÷ ${hh(tAv)}), spread ${Math.round(100*Math.min(...sc))}–${Math.round(100*Math.max(...sc))}% across scanners. The simple average of the eight percentages is ${Math.round(100*avg)}%: close here only by coincidence.`,
+    cal:`Fleet calendar occupancy ${pc(tIr,FL.length*168)}: ${hh(tIr)} ÷ (${FL.length} × 168 h).`,
+    idle:`${hh(tAv-tIr)} of available time held no patient this week.`,
+    dem:`System demand load ${pc(tNeed,tAv)}: ${hh(tNeed)} requested ÷ ${hh(tAv)} available.`};
+  let extra="";
+  if(fView==="setting")extra=fMetric==="occ"?" Setting rows divide in-room hours in a setting by that setting's block hours, pooled over the scanners that have blocks. Ignoring its blocks, all you could say of MRI 1 is that its use was "+(()=>{const s=FL[0],t=irT(s);return `${pc(s.ir.OP||0,t)} outpatient, ${pc(s.ir.IP||0,t)} inpatient, ${pc(s.ir.ED||0,t)} ED`;})()+": a mix, not an occupancy.":" Setting rows have no demand or calendar denominator of their own; they are reported only for occupancy and idle hours.";
+  $("fleetMsg").innerHTML=msgs[fMetric]+(fView==="sys"?"":" The dashed line marks the system value.")+extra;
+  rFleetTable();rFleetCards();
+}
+function rFleetTable(){
+  $("fleetTable").innerHTML=FL.map(s=>`<tr><td><b>${s.n}</b></td><td>${s.site}</td><td class="num">${s.op}</td><td class="num">${s.av}</td><td class="num">${h1(irT(s))}${s.blk?` (${h1(s.ir.OP||0)} / ${h1(s.ir.IP||0)} / ${h1(s.ir.ED||0)})`:""}</td><td class="num">${s.need}</td><td class="num">${s.blk?`${s.blk.OP} / ${s.blk.IP} / ${s.blk.ED}`:"none"}</td></tr>`).join("");
+}
+function mkFleetEd(){
+  $("fSel").innerHTML=FL0.map((s,i)=>`<option value="${i}">${s.n} (${s.site})</option>`).join("");
+  $("fSel").onchange=()=>{fSel=+$("fSel").value;rFleetEd();};
+  [["av","Available hours",1,168],["ir","In-room hours",0,168],["need","Hours requested",0,250]].forEach(([k,lab,mn,mx])=>{const id="f"+k,r=document.createElement("div");r.className="ctl";
+    r.innerHTML=`<label for="${id}">${lab}</label><input type="range" id="${id}" min="${mn}" max="${mx}" step="1"><output id="${id}o"></output>`;$("fCtl").appendChild(r);
+    r.querySelector("input").addEventListener("input",e=>{const s=FL[fSel],v=+e.target.value;
+      if(k==="av"){s.av=Math.min(v,s.op);if(irT(s)>s.av)scaleIr(s,s.av);if(s.blk)scaleBlk(s);}
+      if(k==="ir")scaleIr(s,Math.min(v,s.av));
+      if(k==="need")s.need=v;
+      rFleetEd();rFleet();});});
+  rFleetEd();
+}
+function scaleIr(s,t){const c=irT(s);Object.keys(s.ir).forEach(k=>s.ir[k]=c?s.ir[k]*t/c:(k==="OP"?t:0));if(!c&&!("OP" in s.ir))s.ir[Object.keys(s.ir)[0]]=t;}
+function scaleBlk(s){const c=s.blk.OP+s.blk.IP+s.blk.ED;Object.keys(s.blk).forEach(k=>s.blk[k]=Math.round(s.blk[k]*s.av/c));const d=s.av-(s.blk.OP+s.blk.IP+s.blk.ED);s.blk.ED+=d;}
+function rFleetEd(){const s=FL[fSel];
+  $("fav").max=s.op;$("fav").value=s.av;$("favo").textContent=hh(s.av)+" / "+s.op;
+  $("fir").max=s.av;$("fir").value=Math.round(irT(s));$("firo").textContent=hh(irT(s));
+  $("fneed").value=s.need;$("fneedo").textContent=hh(s.need);}
+function fleetStats(){
+  const mri=FL.filter(s=>s.mod==="MRI"),ct=FL.filter(s=>s.mod==="CT");
+  const sum=(a,f)=>a.reduce((x,s)=>x+f(s),0);
+  const target=.85, mriNeed=sum(mri,s=>s.need), mriAvMean=sum(mri,s=>s.av)/mri.length;
+  const worth=mriNeed/(mriAvMean*target);
+  const sysLoad={MRI:sum(mri,s=>s.need)/sum(mri,s=>s.av),CT:sum(ct,s=>s.need)/sum(ct,s=>s.av)};
+  const lb=[];["Main hospital","East center","West center"].forEach(site=>["MRI","CT"].forEach(md=>{const a=FL.filter(s=>s.site===site&&s.mod===md);if(!a.length)return;const l=sum(a,s=>s.need)/sum(a,s=>s.av);lb.push({site,md,l,r:l/sysLoad[md]});}));
+  lb.sort((a,b)=>b.r-a.r);
+  const idle=s=>Math.max(0,s.av-irT(s)), idleCT=sum(ct,idle), idleMRI=sum(mri,idle), idleAll=idleCT+idleMRI;
+  const top=FL.slice().sort((a,b)=>idle(b)-idle(a))[0];
+  return {worth,mriNeed,mriAvMean,mriN:mri.length,lb:lb[0],sysLoad,idleCT,idleMRI,idleAll,top,topIdle:idle(top),cal:sum(FL,irT)/(FL.length*168),tIr:sum(FL,irT)};
+}
+function rFleetCards(){const f=fleetStats();
+  $("fleetCards").innerHTML=[
+   ["Scanners' worth of demand (MRI)",f.worth.toFixed(1),`${hh(f.mriNeed)} requested ÷ (${hh(f.mriAvMean)} average available per MRI × 85% target occupancy), against ${f.mriN} MRI in service. Above the count means buy or extend hours; first check the next card.`],
+   ["Load balance",f.lb.r.toFixed(1),`${f.lb.site} ${f.lb.md}: demand load ${pc(f.lb.l,1)} ÷ the ${f.lb.md} system's ${pc(f.sysLoad[f.lb.md],1)}. Above 1, that site is asked for more than its share: redirect referrals before buying.`],
+   ["Idle hours",hh(f.idleAll),`CT ${hh(f.idleCT)}, MRI ${hh(f.idleMRI)}: available hours with no patient in the room, added across scanners.`],
+   ["Idle concentration",pc(f.topIdle,f.idleAll),`${f.top.n} alone holds ${hh(f.topIdle)} of the idle hours. A few scanners usually hold most of the slack; that is where to move work.`],
+   ["Fleet calendar occupancy",pc(f.cal,1),`${hh(f.tIr)} ÷ (${FL.length} × 168 h). The capital view of the whole fleet.`]
+  ].map(([t,v,d])=>`<div class="card"><h3>${t}</h3><div class="big">${v}</div><p class="hint" style="font-family:var(--ui);font-size:13px;margin-top:6px">${d}</p></div>`).join("");
+}
+
+/* ---------- tabs ---------- */
+$$('[role="tab"]').forEach(t=>{t.onclick=()=>{$$('[role="tab"]').forEach(x=>{const on=x===t;x.setAttribute("aria-selected",on);x.tabIndex=on?0:-1;$(x.dataset.tab).hidden=!on;});};
+  t.onkeydown=e=>{const tabs=$$('[role="tab"]'),i=tabs.indexOf(t);if(e.key==="ArrowRight"||e.key==="ArrowLeft"){const n=tabs[(i+(e.key==="ArrowRight"?1:tabs.length-1))%tabs.length];n.click();n.focus();}};});
+
+function render(){const m=M();syncCtls(m);drawWeek(m);rLadder(m);rTiles(m);rBuilder(m);rTry(m);rSlots(m);rVisit(m);rDen(m);rNum(m);rLev(m);rOut(m);rDem(m);}
+
+/* ---------- drills ---------- */
+let drillActive=null,choice=null;const done=new Set();
+function resetAll(){FL=cp(FL0);P={...P0};rPool();rFleet();rFleetEd();}
+const DR=[
+ {id:"den",t:"Name the denominator",s:"one scanner",go:"denBars",setup:()=>setCase("sample"),choices:["Calendar hours","Operating hours","Staffed hours","Available hours"],
+  task:"The MRI manager reports that the scanner was \"60% utilized\" in the sample week, based on 48 in-room hours. Which hours did she divide by?",
+  check:()=>choice==="Operating hours"?[1,"48 ÷ 80 operating hours = 60%: operating occupancy. Over available hours the same work is 71%; over the calendar, 29%."]:[0,"Divide 48 h by each candidate: 168, 80, 72 and 68 hours. Section 7 shows all four."]},
+ {id:"game",t:"Raise occupancy, scan nobody more",s:"shrinking denominators",go:"tp1",setup:()=>setCase("sample"),choices:[],
+  task:"Make occupancy reach at least 80% while keeping exactly 72 completed exams. Use the Hours tab at the top of the page, then press Check.",
+  check:()=>{const m=M();return m.ex===72&&m.inR/m.av>=0.8?[1,`Occupancy is ${pc(m.inR,m.av)} with the same 72 exams: you shrank available hours to ${hh(m.av)}. The denominator moved, not the work, which is why occupancy is always reported next to available hours and availability.`]:[0,m.ex!==72?"Keep completed exams at 72 (Schedule tab).":`Occupancy is ${pc(m.inR,m.av)}. Which control changes the hours without changing the exams?`];}},
+ {id:"idle",t:"Where did 14 hours go?",s:"demand vs idle",go:"demBars",setup:()=>setCase("sample"),choices:["Not enough available hours","Unbooked slots and no-shows","Scanning took too long","Turnover was too slow"],
+  task:"Requests need 75 hours, more than the 68 available, yet 14 available hours held no patient. Where did they go?",
+  check:()=>choice==="Unbooked slots and no-shows"?[1,"6 slots were never booked (4.5 h) and 12 booked patients did not come (9 h); the last half hour is too short for a slot. Fix the schedule before buying hours."]:[0,"Visits fit their slots exactly in this week. Look at the slot grid in section 5 and the breakdown in section 11."]},
+ {id:"ext",t:"Longer hours, lower occupancy",s:"levers",go:"levs",setup:()=>setCase("ext"),choices:["Occupancy fell; calendar occupancy did not change","Both fell","Both rose","Calendar occupancy fell; occupancy did not change"],
+  task:"The department opened on Saturdays too, but completed the same 72 exams. What happened to occupancy and to calendar occupancy?",
+  check:()=>choice==="Occupancy fell; calendar occupancy did not change"?[1,"Occupancy fell from 71% to 57% because available hours grew; calendar occupancy stayed at 29% because its denominator is always 168 h. New hours pay off only once they are booked."]:[0,"Calendar occupancy divides by 168 h whatever the opening hours."]},
+ {id:"fit",t:"Fix the drifting day",s:"slot fit",go:"visit",setup:()=>{setCase("sample");S.turn=15;S.scan=35;clamp();custom();render();},choices:[],
+  task:"A new protocol adds 5 minutes of scanning and the room now takes 15 minutes to turn over. Days end late. Change the slot length or the visit so that slot fit is between 95% and 105%, then press Check.",
+  check:()=>{const m=M(),f=m.cyc/S.slot;return f>=0.95&&f<=1.05?[1,`Slot fit ${Math.round(100*f)}%. Note what it cost: ${m.off} slots offered now, against 90 in the sample week.`]:[0,`Slot fit is ${Math.round(100*f)}%. A 45-minute slot cannot hold a ${m.cyc}-minute visit.`];}},
+ {id:"pool",t:"Pool, don't average",s:"fleet",go:"poolW",setup:()=>{resetAll();},choices:["15%","54%","78%","94%"],
+  task:"Scanner A had 150 in-room hours of 160 available; scanner B had 6 of 40. What is their combined occupancy?",
+  check:()=>choice==="78%"?[1,"156 ÷ 200 = 78%. Averaging 94% and 15% gives 54%, weighting the 40-hour scanner as heavily as the 160-hour one."]:[0,"Add the in-room hours, add the available hours, then divide."]},
+ {id:"slack",t:"Find the slack",s:"fleet",go:"fleetBars",setup:()=>{resetAll();fView="scanner";fMetric="idle";rFleet();},choices:["MRI 2","CT 1","CT 3","MRI 4"],
+  task:"The fleet view now shows idle hours by scanner. Which single scanner holds the largest share of the fleet's idle hours?",
+  check:()=>choice==="CT 1"?[1,"CT 1 holds 70 of 216 idle hours (32%), mostly overnight ED time. CT 3 is the least occupied (39%) but holds only 34 idle hours: lowest occupancy and most idle hours are different questions."]:[0,"Read the hours, not the percentages."]},
+ {id:"lb",t:"Does East need another MRI?",s:"load balance",go:"fleetCards",setup:()=>{resetAll();},choices:["0.8","1.0","1.2","1.5"],
+  task:"East center's MRI 3 is asked for 75 h with 68 available. The four MRIs together are asked for 270 h with 294 available. What is East's MRI load balance?",
+  check:()=>choice==="1.2"?[1,"110% ÷ 92% = 1.2: East carries more than its share while West's MRI 4 has 28 idle hours. Redirecting referrals is cheaper than a magnet."]:[0,"Load balance = the site's demand load ÷ the system's demand load for that modality."]},
+ {id:"fill",t:"Fill the hours you have",s:"occupancy",go:"slotGrid",setup:()=>setCase("sample"),choices:[],
+  task:"Without changing the hours or the requests, raise occupancy to at least 78%. Use the slot controls in section 5, then press Check.",
+  check:()=>{const m=M();return m.av===68&&S.demand===100&&m.inR/m.av>=0.78?[1,`Occupancy ${pc(m.inR,m.av)} with ${m.ex} exams: fewer no-shows and a fuller template, not more hours. Every extra exam also shortens the waitlist.`]:[0,m.av!==68?"Keep the sample week's hours (68 available).":`Occupancy is ${pc(m.inR,m.av)}; each exam adds 40 in-room minutes.`];}}
+];
+function mkDrills(){$("drills").innerHTML="";DR.forEach(d=>{const b=document.createElement("button");b.className="drill"+(done.has(d.id)?" done":"");b.innerHTML=`${d.t}<small>${d.s}${done.has(d.id)?" · solved":""}</small>`;b.setAttribute("aria-pressed",drillActive===d.id);b.onclick=()=>startDrill(d.id);$("drills").appendChild(b);});}
+function startDrill(id){const d=DR.find(x=>x.id===id);drillActive=id;choice=null;d.setup();const t=$("task");t.hidden=false;
+  t.innerHTML=`<b>${d.t}.</b> ${d.task}${d.choices.length?`<div class="choices" id="chs">${d.choices.map(c=>`<button data-c="${c}">${c}</button>`).join("")}</div>`:""}<div class="row" style="margin-top:8px"><button class="mini primary" id="chk">Check</button><button class="mini" id="goC">Go to the controls</button><button class="mini" id="ext2">Exit drill</button></div><div id="fb"></div>`;
+  $$("#chs button").forEach(b=>b.onclick=()=>{choice=b.dataset.c;$$("#chs button").forEach(x=>x.setAttribute("aria-pressed",x===b));});
+  $("chk").onclick=()=>{const [ok,msg]=d.check();$("fb").innerHTML=`<div class="fb ${ok?"ok":"no"}">${ok?"Correct. ":""}${msg}</div>`;if(ok){done.add(id);mkDrills();}};
+  $("goC").onclick=()=>{let el=$(d.go);if(d.go==="tp1"){$("tb1").click();el=document.querySelector(".stage");}(el.closest(".wid")||el).scrollIntoView({behavior:"smooth",block:"start"});};
+  $("ext2").onclick=()=>{drillActive=null;t.hidden=true;resetAll();fView="scanner";fMetric="occ";rFleet();setCase("sample");mkDrills();};
+  mkDrills();}
+
+/* ---------- quiz ---------- */
+const QZ=[
+ {q:"Available hours are:",o:["All 168 hours of the week","Operating hours minus unstaffed hours and downtime","Hours with a patient in the room","Booked slot time"],a:1,e:"Open, crewed and working, all at once. Everything that can hold a patient sits inside them."},
+ {q:"The same 48 in-room hours give the highest percentage over which denominator?",o:["Calendar hours","Operating hours","Staffed hours","Available hours"],a:3,e:"The smallest denominator gives the largest number: 71% over 68 available hours, 29% over 168 calendar hours."},
+ {q:"Slot fill is 93% and completion is 86%. Slot yield is about:",o:["93%","86%","80%","7%"],a:2,e:"Yield = fill × completion: 0.93 × 0.86 ≈ 0.80, or completed ÷ offered = 72 ÷ 90."},
+ {q:"Which ratio can exceed 100% without anything being wrong with the data?",o:["Occupancy","Slot fill","Demand load","Availability"],a:2,e:"Requests that do not fit do not consume scanner time; they wait. Occupancy above 100% means overtime was counted inside it."},
+ {q:"Scanner A: 150 of 160 available hours in use; scanner B: 6 of 40. Combined occupancy is:",o:["54%","78%","94%","Cannot be calculated"],a:1,e:"156 ÷ 200. Averaging the percentages (54%) overweights the small scanner."},
+ {q:"Scan efficiency is:",o:["Scan hours ÷ in-room hours","In-room hours ÷ available hours","Exams ÷ available hours","Planned ÷ actual scan minutes"],a:0,e:"The share of in-room time spent acquiring images; positioning and exit make up the rest."},
+ {q:"Calendar occupancy equals:",o:["Occupancy × slot fill","Operating coverage × availability × occupancy","Availability ÷ occupancy","Throughput × scan efficiency"],a:1,e:"Operating/168 × available/operating × in-room/available = in-room/168. Each factor has a different owner."},
+ {q:"In a typical Epic build, technologist Begin Exam and End Exam times are recorded in:",o:["Cadence","Radiant","Clarity","The scanner's DICOM header"],a:1,e:"Cadence holds templates and appointments, Clarity is the reporting copy, and acquisition times come from DICOM; local builds vary."},
+ {q:"Which measure exists only for a fleet, not for a single scanner?",o:["Occupancy","Slot fit","Load balance","Scan efficiency"],a:2,e:"Load balance compares one site's demand load with the system's for the same modality."},
+ {q:"For a CT shared by outpatients, inpatients and the ED, ED occupancy should divide ED in-room hours by:",o:["All available hours of the scanner","ED block hours","168 hours","ED requests"],a:1,e:"Each setting is measured against the hours reserved for it. Without blocks you can report only the mix of use."},
+ {q:"Opening on Saturday with no extra exams changes calendar occupancy by:",o:["It rises","It falls","Nothing","It doubles"],a:2,e:"Calendar occupancy divides by 168 h regardless of opening hours; only occupancy of available hours falls."}];
+function mkQuiz(){const h=$("quiz");h.innerHTML="";QZ.forEach((q,i)=>{const d=document.createElement("div");d.className="q";d.innerHTML=`<p><b>${i+1}.</b> ${q.q}</p><div class="opts"></div><div class="ex" hidden></div>`;const op=d.querySelector(".opts");q.o.forEach((t,j)=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>{op.querySelectorAll("button").forEach((x,k)=>{x.disabled=true;if(k===q.a)x.classList.add("right");});if(j!==q.a)b.classList.add("wrong");const ex=d.querySelector(".ex");ex.hidden=false;ex.textContent=(j===q.a?"Correct. ":"Not quite. ")+q.e;};op.appendChild(b);});h.appendChild(d);});}
+
+/* ---------- init ---------- */
+mkCtls();mkBuilder();mkPool();rPool();
+mkSeg($("fView"),VIEWS,()=>fView,v=>fView=v);mkSeg($("fMetric"),METRICS,()=>fMetric,v=>fMetric=v);
+mkFleetEd();rFleet();
+setCase("sample");mkDrills();mkQuiz();
+let rz;window.addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>rVisit(M()),120);});
+window.__U={get S(){return S},M,setCase,startDrill,setChoice:c=>{choice=c},DR,fleetStats,get FL(){return FL},get P(){return P}};
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>drawWeek(M()));
+})();
+</script>
+</body>
+</html>
